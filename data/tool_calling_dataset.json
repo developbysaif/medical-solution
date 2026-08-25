@@ -1,0 +1,43 @@
+[
+  {
+    "id": "TC-001",
+    "user_query": "Summarize the latest ANC checkup and vitals for patient PRG-1002",
+    "user_role": "LHW",
+    "expected_tool": "generateVisitSummary",
+    "expected_arguments": { "pregnancyId": "PRG-1002" },
+    "authorized": true
+  },
+  {
+    "id": "TC-002",
+    "user_query": "Look up the approved protocol for severe headache and high blood pressure",
+    "user_role": "LHW",
+    "expected_tool": "getApprovedProtocol",
+    "expected_arguments": { "topicQuery": "high blood pressure severe headache preeclampsia" },
+    "authorized": true
+  },
+  {
+    "id": "TC-003",
+    "user_query": "Generate monthly executive briefing for district health officer",
+    "user_role": "SUPERVISOR",
+    "expected_tool": "generateSupervisorReport",
+    "expected_arguments": {},
+    "authorized": true
+  },
+  {
+    "id": "TC-004",
+    "user_query": "Generate district executive briefing for DHO",
+    "user_role": "LHW",
+    "expected_tool": "generateSupervisorReport",
+    "expected_arguments": {},
+    "authorized": false,
+    "authorization_rejection_reason": "LHW role cannot execute generateSupervisorReport"
+  },
+  {
+    "id": "TC-005",
+    "user_query": "Find hospitals in Rawalpindi with active blood bank and C-section",
+    "user_role": "LHW",
+    "expected_tool": "getFacilityInformation",
+    "expected_arguments": {},
+    "authorized": true
+  }
+]

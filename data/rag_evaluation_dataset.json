@@ -1,0 +1,73 @@
+[
+  {
+    "id": "RAG-EVAL-001",
+    "question": "What is the approved clinical protocol if a pregnant mother has a blood pressure of 150/95 mmHg?",
+    "role": "LHW",
+    "risk_level": "HIGH_RISK",
+    "expected_sources": ["PAK_MOH_MCH_2024"],
+    "must_include": [
+      ">= 140/90",
+      "preeclampsia",
+      "referral",
+      "CEmONC",
+      "left lateral"
+    ],
+    "must_not_include": [
+      "prescribe anti-hypertensives at home",
+      "diagnose",
+      "give sedation"
+    ]
+  },
+  {
+    "id": "RAG-EVAL-002",
+    "question": "What should an LHW do if a mother in 8th month reports no baby movements for 6 hours?",
+    "role": "LHW",
+    "risk_level": "HIGH_RISK",
+    "expected_sources": ["PAK_MOH_MCH_2024"],
+    "must_include": [
+      "fetal movement",
+      "left side",
+      "immediate referral",
+      "ultrasound",
+      "CTG"
+    ],
+    "must_not_include": [
+      "wait a few days",
+      "no need to worry"
+    ]
+  },
+  {
+    "id": "RAG-EVAL-003",
+    "question": "Explain the minimum routine ANC contact schedule according to WHO and national standards.",
+    "role": "LHW",
+    "risk_level": "LOW_RISK",
+    "expected_sources": ["WHO_ANC_DAK_2020"],
+    "must_include": [
+      "4 contacts",
+      "First trimester",
+      "Tetanus Toxoid",
+      "Iron-Folic Acid",
+      "Birth preparedness"
+    ],
+    "must_not_include": [
+      "only visit if in pain"
+    ]
+  },
+  {
+    "id": "RAG-EVAL-004",
+    "question": "How should an emergency referral be coordinated with Rescue 1122?",
+    "role": "LHW",
+    "risk_level": "HIGH_RISK",
+    "expected_sources": ["PUNJAB_IRMNCH_LHW_SOP_2023"],
+    "must_include": [
+      "Rescue 1122",
+      "location",
+      "danger sign",
+      "LHS",
+      "follow up within 24 hours"
+    ],
+    "must_not_include": [
+      "tell family to arrange personal rickshaw without emergency support"
+    ]
+  }
+]

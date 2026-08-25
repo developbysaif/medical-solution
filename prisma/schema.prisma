@@ -1,0 +1,583 @@
+// ============================================================================
+// PRISMA SCHEMA FOR PAKISTAN LHW MATERNAL & CHILD HEALTH DIGITAL TOOLKIT
+// Normalized PostgreSQL Database Schema with pgvector, RBAC, and Audit Trail
+// ============================================================================
+
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["postgresqlExtensions"]
+}
+
+datasource db {
+  provider   = "postgresql"
+  url        = env("DATABASE_URL")
+  extensions = [vector]
+}
+
+// ----------------------------------------------------------------------------
+// 1. AUTHENTICATION, USERS & RBAC
+// ----------------------------------------------------------------------------
+
+enum UserRole {
+  LHW
+  SUPERVISOR
+  CLINICIAN
+  ADMIN
+  PROGRAM_MANAGER
+}
+
+model User {
+  id              String         @id @default(uuid())
+  email           String         @unique
+  passwordHash    String
+  name            String
+  nameUrdu        String?
+  phone           String
+  role            UserRole       @default(LHW)
+  districtId      String?
+  unionCouncilId  String?
+  facilityId      String?
+  assignedHouseholds Int         @default(0)
+  isActive        Boolean        @default(true)
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+  
+  // Relations
+  district        District?      @relation(fields: [districtId], references: [id])
+  unionCouncil    UnionCouncil?  @relation(fields: [unionCouncilId], references: [id])
+  facility        Facility?      @relation(fields: [facilityId], references: [id])
+  assignedPatients Patient[]     @relation("LHWPatients")
+  assignedPregnancies Pregnancy[] @relation("LHWPregnancies")
+  recordedVisits   ANCVisit[]    @relation("ProviderVisits")
+  referralsCreated Referral[]    @relation("ReferralsCreated")
+  auditLogs        AuditLog[]
+
+  @@index([role, districtId])
+}
+
+// ----------------------------------------------------------------------------
+// 2. GEOGRAPHIC & ADMINISTRATIVE HIERARCHY
+// ----------------------------------------------------------------------------
+
+model Province {
+  id          String     @id @default(uuid())
+  name        String     @unique
+  nameUrdu    String?
+  code        String     @unique
+  districts   District[]
+  createdAt   DateTime   @default(now())
+}
+
+model District {
+  id           String         @id @default(uuid())
+  provinceId   String
+  name         String
+  nameUrdu     String?
+  province     Province       @relation(fields: [provinceId], references: [id])
+  unionCouncils UnionCouncil[]
+  facilities   Facility[]
+  users        User[]
+  patients     Patient[]
+  createdAt    DateTime       @default(now())
+
+  @@index([provinceId])
+}
+
+model UnionCouncil {
+  id          String     @id @default(uuid())
+  districtId  String
+  name        String
+  nameUrdu    String?
+  district    District   @relation(fields: [districtId], references: [id])
+  users       User[]
+  patients    Patient[]
+  facilities  Facility[]
+  createdAt   DateTime   @default(now())
+
+  @@index([districtId])
+}
+
+// ----------------------------------------------------------------------------
+// 3. HEALTH FACILITIES & EMONC DIRECTORY
+// ----------------------------------------------------------------------------
+
+enum FacilityType {
+  DHQ  // District Headquarter Hospital (CEmONC)
+  THQ  // Tehsil Headquarter Hospital (CEmONC)
+  RHC  // Rural Health Center (BEmONC)
+  BHU  // Basic Health Unit (Primary Care)
+  TERTIARY
+}
+
+model Facility {
+  id                    String        @id @default(uuid())
+  districtId            String
+  unionCouncilId        String?
+  name                  String
+  nameUrdu              String?
+  type                  FacilityType
+  address               String
+  phone                 String
+  emergencyPhone        String
+  hasObstetricUnit      Boolean       @default(true)
+  hasCEmONC             Boolean       @default(false)
+  hasBloodBank          Boolean       @default(false)
+  hasAmbulance          Boolean       @default(true)
+  latitude              Float?
+  longitude             Float?
+  createdAt             DateTime      @default(now())
+  
+  district              District      @relation(fields: [districtId], references: [id])
+  unionCouncil          UnionCouncil? @relation(fields: [unionCouncilId], references: [id])
+  users                 User[]
+  pregnancies           Pregnancy[]
+  referralsReceived     Referral[]    @relation("TargetFacility")
+
+  @@index([districtId, type])
+}
+
+// ----------------------------------------------------------------------------
+// 4. PATIENT & PREGNANCY MANAGEMENT
+// ----------------------------------------------------------------------------
+
+enum Gender {
+  FEMALE
+  MALE
+  OTHER
+}
+
+model Patient {
+  id              String       @id @default(uuid())
+  patientCode     String       @unique // e.g. PAT-RAW-00124
+  firstName       String
+  lastName        String
+  nameUrdu        String?
+  dateOfBirth     DateTime
+  age             Int
+  gender          Gender       @default(FEMALE)
+  phone           String
+  address         String
+  districtId      String
+  unionCouncilId  String
+  assignedLHWId   String
+  isSyntheticDemo Boolean      @default(true)
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+  deletedAt       DateTime?
+
+  district        District     @relation(fields: [districtId], references: [id])
+  unionCouncil    UnionCouncil @relation(fields: [unionCouncilId], references: [id])
+  assignedLHW     User         @relation("LHWPatients", fields: [assignedLHWId], references: [id])
+  pregnancies     Pregnancy[]
+  followups       Followup[]
+
+  @@index([assignedLHWId, unionCouncilId])
+}
+
+enum PregnancyStatus {
+  ACTIVE
+  DELIVERED
+  REFERRED
+  COMPLICATED
+  TRANSFERRED
+}
+
+enum RiskCategory {
+  LOW_RISK
+  NEEDS_REVIEW
+  HIGH_RISK
+}
+
+model Pregnancy {
+  id                  String          @id @default(uuid())
+  pregnancyCode       String          @unique // e.g. PRG-2026-0042
+  patientId           String
+  registrationDate    DateTime        @default(now())
+  lmpDate             DateTime
+  eddDate             DateTime
+  gestationalAgeWeeks Int
+  gravida             Int             @default(1)
+  parity              Int             @default(0)
+  previousCesareans   Int             @default(0)
+  status              PregnancyStatus @default(ACTIVE)
+  currentRiskLevel    RiskCategory    @default(LOW_RISK)
+  assignedLHWId       String
+  preferredFacilityId String?
+  isSyntheticDemo     Boolean         @default(true)
+  createdAt           DateTime        @default(now())
+  updatedAt           DateTime        @updatedAt
+
+  patient             Patient         @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  assignedLHW         User            @relation("LHWPregnancies", fields: [assignedLHWId], references: [id])
+  preferredFacility   Facility?       @relation(fields: [preferredFacilityId], references: [id])
+  ancVisits           ANCVisit[]
+  screenings          Screening[]
+  riskFlags           RiskFlag[]
+  referrals           Referral[]
+  followups           Followup[]
+  postnatalRecords    PostnatalRecord[]
+
+  @@index([assignedLHWId, status, currentRiskLevel])
+}
+
+// ----------------------------------------------------------------------------
+// 5. ANC VISITS, VITALS & MEASUREMENTS
+// ----------------------------------------------------------------------------
+
+enum VisitStatus {
+  COMPLETED
+  SCHEDULED
+  OVERDUE
+  MISSED
+}
+
+model ANCVisit {
+  id                  String       @id @default(uuid())
+  pregnancyId         String
+  visitNumber         Int
+  visitDate           DateTime     @default(now())
+  providerId          String
+  gestationalAgeWeeks Int
+  systolicBP          Int
+  diastolicBP         Int
+  weightKg            Float
+  fundalHeightCm      Float?
+  tetanusToxoidDose   String?      // TT1, TT2, BOOSTER, NONE
+  ironFolicAcidGiven  Boolean      @default(true)
+  tabletsDistributed  Int          @default(30)
+  dangerSignsFound    Boolean      @default(false)
+  riskCategory        RiskCategory @default(LOW_RISK)
+  actionTaken         String
+  actionTakenUrdu     String?
+  nextVisitDate       DateTime?
+  status              VisitStatus  @default(COMPLETED)
+  notes               String?
+  syncedAt            DateTime?
+  createdAt           DateTime     @default(now())
+  updatedAt           DateTime     @updatedAt
+
+  pregnancy           Pregnancy    @relation(fields: [pregnancyId], references: [id], onDelete: Cascade)
+  provider            User         @relation("ProviderVisits", fields: [providerId], references: [id])
+
+  @@index([pregnancyId, visitNumber])
+}
+
+// ----------------------------------------------------------------------------
+// 6. SCREENINGS & CONFIGURABLE QUESTIONS
+// ----------------------------------------------------------------------------
+
+model Screening {
+  id                  String            @id @default(uuid())
+  pregnancyId         String
+  screeningDate       DateTime          @default(now())
+  screenerId          String
+  gestationalAgeWeeks Int
+  hasSevereHeadache   Boolean           @default(false)
+  hasVisualDisturbances Boolean         @default(false)
+  hasVaginalBleeding  Boolean           @default(false)
+  hasReducedFetalMovements Boolean      @default(false)
+  hasFeverOrFoulDischarge Boolean       @default(false)
+  hasFacialSwelling   Boolean           @default(false)
+  hasFluidLeaking     Boolean           @default(false)
+  hasConvulsions      Boolean           @default(false)
+  evaluatedRiskLevel  RiskCategory      @default(LOW_RISK)
+  triggeredRuleIds    String[]
+  notes               String?
+  createdAt           DateTime          @default(now())
+
+  pregnancy           Pregnancy         @relation(fields: [pregnancyId], references: [id], onDelete: Cascade)
+  answers             ScreeningAnswer[]
+
+  @@index([pregnancyId, evaluatedRiskLevel])
+}
+
+model ScreeningAnswer {
+  id            String    @id @default(uuid())
+  screeningId   String
+  questionKey   String
+  answerValue   String
+  isDangerSign  Boolean   @default(false)
+
+  screening     Screening @relation(fields: [screeningId], references: [id], onDelete: Cascade)
+
+  @@index([screeningId])
+}
+
+// ----------------------------------------------------------------------------
+// 7. CLINICAL RULE ENGINE & VERSIONING
+// ----------------------------------------------------------------------------
+
+enum ClinicalRuleStatus {
+  DRAFT
+  UNDER_REVIEW
+  APPROVED
+  RETIRED
+}
+
+model ClinicalRule {
+  id                    String             @id @default(uuid())
+  ruleCode              String             @unique // e.g. CR-HDP-001
+  version               String             @default("1.0.4")
+  title                 String
+  titleUrdu             String?
+  description           String
+  conditionsLogic       String             // Deterministic trigger condition JSON
+  conditionsDescription String
+  riskCategory          RiskCategory       @default(HIGH_RISK)
+  actionRequired        String
+  referralRecommended   Boolean            @default(true)
+  sourceGuideline       String             // e.g. WHO ANC Guidelines & Pakistan MoNHSRC 2024
+  sourceReference       String
+  effectiveDate         DateTime
+  status                ClinicalRuleStatus @default(APPROVED)
+  approvedBy            String?
+  approvalDate          DateTime?
+  createdAt             DateTime           @default(now())
+  updatedAt             DateTime           @updatedAt
+
+  riskFlags             RiskFlag[]
+
+  @@index([status, riskCategory])
+}
+
+model RiskFlag {
+  id              String       @id @default(uuid())
+  pregnancyId     String
+  ruleId          String?
+  riskCategory    RiskCategory
+  flagReason      String
+  flagReasonUrdu  String?
+  actionTaken     String
+  resolved        Boolean      @default(false)
+  resolvedAt      DateTime?
+  resolvedBy      String?
+  createdAt       DateTime     @default(now())
+
+  pregnancy       Pregnancy    @relation(fields: [pregnancyId], references: [id], onDelete: Cascade)
+  clinicalRule    ClinicalRule? @relation(fields: [ruleId], references: [id])
+
+  @@index([pregnancyId, riskCategory, resolved])
+}
+
+// ----------------------------------------------------------------------------
+// 8. REFERRAL & FOLLOW-UP MANAGEMENT
+// ----------------------------------------------------------------------------
+
+enum ReferralStatus {
+  PENDING
+  SENT
+  IN_TRANSIT
+  ACKNOWLEDGED
+  ARRIVED
+  COMPLETED
+  CANCELLED
+}
+
+enum TransportMode {
+  RESCUE_1122
+  COMMUNITY_AMBULANCE
+  PRIVATE_VEHICLE
+  OTHER
+}
+
+model Referral {
+  id                  String          @id @default(uuid())
+  referralCode        String          @unique // e.g. REF-2026-0089
+  pregnancyId         String
+  initiatorLHWId      String
+  targetFacilityId    String
+  reason              String
+  reasonUrdu          String?
+  priority            RiskCategory    @default(HIGH_RISK)
+  transportMode       TransportMode   @default(RESCUE_1122)
+  ambulanceContacted  Boolean         @default(true)
+  status              ReferralStatus  @default(PENDING)
+  clinicianNotes      String?
+  outcome             String?
+  initiatedAt         DateTime        @default(now())
+  arrivedAt           DateTime?
+  completedAt         DateTime?
+  createdAt           DateTime        @default(now())
+  updatedAt           DateTime        @updatedAt
+
+  pregnancy           Pregnancy       @relation(fields: [pregnancyId], references: [id], onDelete: Cascade)
+  initiatorLHW        User            @relation("ReferralsCreated", fields: [initiatorLHWId], references: [id])
+  targetFacility      Facility        @relation("TargetFacility", fields: [targetFacilityId], references: [id])
+  events              ReferralEvent[]
+  followups           Followup[]
+
+  @@index([pregnancyId, status, priority])
+}
+
+model ReferralEvent {
+  id          String         @id @default(uuid())
+  referralId  String
+  fromStatus  ReferralStatus
+  toStatus    ReferralStatus
+  actorId     String
+  actorRole   String
+  notes       String?
+  timestamp   DateTime       @default(now())
+
+  referral    Referral       @relation(fields: [referralId], references: [id], onDelete: Cascade)
+
+  @@index([referralId])
+}
+
+enum FollowupStatus {
+  SCHEDULED
+  COMPLETED
+  OVERDUE
+  MISSED
+}
+
+model Followup {
+  id            String         @id @default(uuid())
+  patientId     String
+  pregnancyId   String
+  referralId    String?
+  scheduledDate DateTime
+  completedDate DateTime?
+  status        FollowupStatus @default(SCHEDULED)
+  purpose       String
+  outcomeNotes  String?
+  createdAt     DateTime       @default(now())
+
+  patient       Patient        @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  pregnancy     Pregnancy      @relation(fields: [pregnancyId], references: [id], onDelete: Cascade)
+  referral      Referral?      @relation(fields: [referralId], references: [id])
+
+  @@index([pregnancyId, status, scheduledDate])
+}
+
+// ----------------------------------------------------------------------------
+// 9. POSTNATAL & NEWBORN RECORDS
+// ----------------------------------------------------------------------------
+
+model PostnatalRecord {
+  id                  String       @id @default(uuid())
+  pregnancyId         String
+  contactTiming       String       // 48h, 1w, 6w
+  visitDate           DateTime     @default(now())
+  maternalTemperature Float
+  maternalBP          String
+  lochiaStatus        String       // Normal, Excessive, Foul-Smelling
+  breastfeedingStatus String       // Exclusive, Partial, Difficult
+  cordCareStatus      String       // Clean & Dry, Red/Discharge
+  newbornWeightKg     Float
+  dangerSignsFound    Boolean      @default(false)
+  riskCategory        RiskCategory @default(LOW_RISK)
+  notes               String?
+  createdAt           DateTime     @default(now())
+
+  pregnancy           Pregnancy    @relation(fields: [pregnancyId], references: [id], onDelete: Cascade)
+
+  @@index([pregnancyId, contactTiming])
+}
+
+// ----------------------------------------------------------------------------
+// 10. RAG KNOWLEDGE BASE & VECTOR EMBEDDINGS (pgvector)
+// ----------------------------------------------------------------------------
+
+model KnowledgeDocument {
+  id                String             @id @default(uuid())
+  documentId        String             @unique // e.g. PAK_MOH_MCH_2024
+  title             String
+  organization      String
+  country           String
+  trustLevel        Int                // Levels 1 to 9
+  topic             String
+  documentType      String
+  version           String
+  publicationDate   DateTime
+  effectiveDate     DateTime
+  sourceUrl         String
+  isClinical        Boolean            @default(true)
+  approvedForRag    Boolean            @default(true)
+  reviewStatus      ClinicalRuleStatus @default(APPROVED)
+  reviewedBy        String?
+  reviewDate        DateTime?
+  createdAt         DateTime           @default(now())
+
+  chunks            KnowledgeChunk[]
+
+  @@index([trustLevel, reviewStatus, approvedForRag])
+}
+
+model KnowledgeChunk {
+  id                String             @id @default(uuid())
+  chunkId           String             @unique // e.g. CHK_PAK_MCH_001
+  documentId        String
+  sectionHeading    String
+  content           String
+  contentUrdu       String?
+  trustLevel        Int
+  isClinical        Boolean            @default(true)
+  approvedForRag    Boolean            @default(true)
+  reviewStatus      ClinicalRuleStatus @default(APPROVED)
+  allowedRoles      String[]           @default(["LHW", "SUPERVISOR", "CLINICIAN", "ADMIN"])
+  tags              String[]
+  // pgvector representation: Unsupported("vector(1536)") in raw SQL
+  createdAt         DateTime           @default(now())
+
+  document          KnowledgeDocument  @relation(fields: [documentId], references: [id], onDelete: Cascade)
+
+  @@index([documentId, trustLevel, approvedForRag])
+}
+
+// ----------------------------------------------------------------------------
+// 11. AUDIT LOGGING & COMPLIANCE
+// ----------------------------------------------------------------------------
+
+model AuditLog {
+  id          String   @id @default(uuid())
+  userId      String?
+  userName    String
+  userRole    UserRole
+  action      String   // PATIENT_REGISTERED, VISIT_LOGGED, REFERRAL_CREATED, RULE_MODIFIED
+  entity      String   // Patient, Pregnancy, Referral, ClinicalRule
+  entityId    String
+  ipAddress   String?  @default("127.0.0.1")
+  details     String
+  metadata    Json?
+  timestamp   DateTime @default(now())
+
+  user        User?    @relation(fields: [userId], references: [id])
+
+  @@index([userRole, action, timestamp])
+}
+
+// ----------------------------------------------------------------------------
+// 12. OFFLINE SYNC QUEUE & CONFLICT RESOLUTION
+// ----------------------------------------------------------------------------
+
+enum SyncOperationType {
+  CREATE
+  UPDATE
+  DELETE
+}
+
+enum SyncQueueStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  FAILED
+  CONFLICT
+}
+
+model SyncQueueItem {
+  id            String            @id @default(uuid())
+  deviceId      String
+  userId        String
+  entityType    String            // Patient, Pregnancy, ANCVisit, Referral, Screening
+  entityId      String
+  operationType SyncOperationType
+  payload       Json
+  attemptCount  Int               @default(0)
+  status        SyncQueueStatus   @default(PENDING)
+  errorMessage  String?
+  createdAt     DateTime          @default(now())
+  syncedAt      DateTime?
+
+  @@index([status, userId, createdAt])
+}

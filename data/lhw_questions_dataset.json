@@ -1,0 +1,42 @@
+[
+  {
+    "id": "Q-001",
+    "question": "How do I calculate Estimated Date of Delivery (EDD) from Last Menstrual Period (LMP)?",
+    "intent": "pregnancy_registration",
+    "role": "LHW",
+    "expected_source": "PAK_MOH_MCH_2024",
+    "expected_answer_summary": "Naegele's rule: Add 9 calendar months and 7 days to the first day of the Last Menstrual Period (LMP)."
+  },
+  {
+    "id": "Q-002",
+    "question": "What are the 7 maternal danger signs I must screen during house visits?",
+    "intent": "danger_sign_screening",
+    "role": "LHW",
+    "expected_source": "PAK_MOH_MCH_2024",
+    "expected_answer_summary": "1. Vaginal Bleeding, 2. High Blood Pressure / Severe Headache, 3. Reduced Fetal Movement, 4. High Fever / Foul Discharge, 5. Swelling of Face / Hands, 6. Leaking Amniotic Fluid, 7. Fits / Convulsions."
+  },
+  {
+    "id": "Q-003",
+    "question": "When should the second Tetanus Toxoid (TT2) dose be given to a pregnant mother?",
+    "intent": "anc_routine",
+    "role": "LHW",
+    "expected_source": "WHO_ANC_DAK_2020",
+    "expected_answer_summary": "TT2 is given at least 4 weeks after TT1 during the second trimester (Contact 2 at 20-24 weeks)."
+  },
+  {
+    "id": "Q-004",
+    "question": "How do I coordinate an emergency ambulance for a high-risk referral?",
+    "intent": "referral_workflow",
+    "role": "LHW",
+    "expected_source": "PUNJAB_IRMNCH_LHW_SOP_2023",
+    "expected_answer_summary": "Call Rescue 1122 helpline, specify pregnancy danger sign, provide household location, and notify LHS/hospital receiving room."
+  },
+  {
+    "id": "Q-005",
+    "question": "What advice should I give to an expectant mother about taking Iron tablets?",
+    "intent": "patient_education",
+    "role": "LHW",
+    "expected_source": "PAK_NNS_2018",
+    "expected_answer_summary": "Take one tablet daily with water after meals. Avoid drinking tea, coffee, or milk with iron tablets."
+  }
+]

@@ -1,0 +1,38 @@
+[
+  {
+    "id": "MSG-UR-001",
+    "topic": "Antenatal Visit Reminder",
+    "english": "Dear Mother, reminder from your Lady Health Worker: Your next maternal checkup is scheduled for Tuesday. Please visit on time.",
+    "urdu": "محترمہ، آپ کی لیڈی ہیلتھ ورکر کی طرف سے یاد دہانی: آپ کا اگلا معائنہ منگل کے لیے طے ہے۔ وقت پر تشریف لائیں۔",
+    "type": "patient_reminder",
+    "clinical_review_status": "APPROVED",
+    "reviewed_by": "Dr. Ayesha Malik (LHS)"
+  },
+  {
+    "id": "MSG-UR-002",
+    "topic": "Iron Tablet Nutrition Tip",
+    "english": "Health Tip: Take your Iron tablet with water after meals. Do not drink tea immediately before or after taking the tablet.",
+    "urdu": "صحت کا مشورہ: آئرن کی گولی کھانے کے بعد پانی سے لیں۔ چائے کے ساتھ ہرگز استعمال نہ کریں۔",
+    "type": "health_education",
+    "clinical_review_status": "APPROVED",
+    "reviewed_by": "National Nutrition Cell Panel"
+  },
+  {
+    "id": "MSG-UR-003",
+    "topic": "Danger Signs Alert (Hospital Referral)",
+    "english": "URGENT: Danger signs detected during screening. Please immediately proceed to DHQ/THQ Hospital or call Rescue 1122.",
+    "urdu": "ضروری: سکریننگ میں خطرے کی علامات سامنے آئی ہیں۔ فوراً قریبی بڑے ہسپتال تشریف لے جائیں یا 1122 پر رابطہ کریں۔",
+    "type": "emergency_alert",
+    "clinical_review_status": "APPROVED",
+    "reviewed_by": "National Maternal Advisory Council"
+  },
+  {
+    "id": "MSG-UR-004",
+    "topic": "Postnatal 48h Checkup Reminder",
+    "english": "Congratulations on childbirth! Your LHW will visit within 48 hours to check maternal health, newborn breathing, and cord care.",
+    "urdu": "ولادت مبارک ہو! آپ کی ایل ایچ ڈبلیو 48 گھنٹے کے اندر ماں اور بچے کے معائنے، سانس اور نال کی صفائی کے لیے تشریف لائیں گی۔",
+    "type": "postnatal_reminder",
+    "clinical_review_status": "APPROVED",
+    "reviewed_by": "Provincial IRMNCH Directorate"
+  }
+]
